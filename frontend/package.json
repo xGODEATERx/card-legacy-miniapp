@@ -1,0 +1,9 @@
+{
+  "name": "tg-card-game-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "serve public"
+  },
+  "dependencies": {}
+}
