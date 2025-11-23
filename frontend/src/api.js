@@ -1,3 +1,4 @@
+
 const API_BASE = (window.location.origin.replace(/:\d+$/, ':4000')) + '/api';
 
 let sessionToken = null;
@@ -14,224 +15,79 @@ function headers(extra = {}) {
 }
 
 export async function initDevUser(username = 'tester') {
-  const res = await fetch(`${API_BASE}/auth/telegram-init`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      user: {
-        id: 12345,
-        username,
-        first_name: 'Test'
-      }
-    })
-  });
-  const data = await res.json();
-  if (data.sessionToken) {
-    setAuthSession(data.sessionToken);
+  // Для dev-режима можно вызывать специальный эндпоинт, если он есть на сервере.
+  try {
+    await fetch(API_BASE + '/auth/dev-login', {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ username })
+    });
+  } catch (e) {
+    console.warn('initDevUser failed (может быть выключено на сервере)', e);
   }
-  meCache = null;
-  return data;
 }
 
 export async function getMe() {
-  if (!sessionToken) throw new Error('No session');
   if (meCache) return meCache;
-  const res = await fetch(`${API_BASE}/user/me`, { headers: headers() });
+  const res = await fetch(API_BASE + '/user/me', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить профиль');
   const data = await res.json();
   meCache = data;
   return data;
 }
 
-export async function getCollection() {
-  const res = await fetch(`${API_BASE}/user/collection`, { headers: headers() });
-  return res.json();
-}
-
 export async function getPacks() {
-  const res = await fetch(`${API_BASE}/packs/list`, { headers: headers() });
+  const res = await fetch(API_BASE + '/packs', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить список паков');
   return res.json();
 }
 
-export async function openPack(packCode) {
-  const res = await fetch(`${API_BASE}/packs/open`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ packCode })
-  });
+export async function getCollection() {
+  const res = await fetch(API_BASE + '/user/collection', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить коллекцию');
   return res.json();
 }
 
 export async function getAfkStatus() {
-  const res = await fetch(`${API_BASE}/afk/status`, { headers: headers() });
-  return res.json();
-}
-
-export async function claimAfk() {
-  const res = await fetch(`${API_BASE}/afk/claim`, {
-    method: 'POST',
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function upgradeAfk() {
-  const res = await fetch(`${API_BASE}/afk/upgrade`, {
-    method: 'POST',
-    headers: headers()
-  });
+  const res = await fetch(API_BASE + '/afk/status', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить статус AFK');
   return res.json();
 }
 
 export async function getPrestigeStatus() {
-  const res = await fetch(`${API_BASE}/prestige/status`, {
-    method: 'GET',
-    headers: headers()
-  });
+  const res = await fetch(API_BASE + '/prestige/status', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить статус престижа');
   return res.json();
 }
 
-export async function doPrestige() {
-  const res = await fetch(`${API_BASE}/prestige/do`, {
-    method: 'POST',
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function getMarket(filters = {}) {
-  const params = new URLSearchParams();
-  if (filters.minPrice) params.set('minPrice', filters.minPrice);
-  if (filters.maxPrice) params.set('maxPrice', filters.maxPrice);
-  if (filters.rarity && filters.rarity !== 'ALL') params.set('rarity', filters.rarity);
-  if (filters.name) params.set('name', filters.name);
-  const res = await fetch(`${API_BASE}/market/list?` + params.toString(), {
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function listCardOnMarket(userCardId, price) {
-  const res = await fetch(`${API_BASE}/market/list`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userCardId, price })
-  });
-  return res.json();
-}
-
-export async function buyMarketListing(listingId) {
-  const res = await fetch(`${API_BASE}/market/buy`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ listingId })
-  });
+export async function getMarket(filter = {}) {
+  const q = new URLSearchParams(filter).toString();
+  const res = await fetch(API_BASE + '/market' + (q ? ('?' + q) : ''), { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить маркет');
   return res.json();
 }
 
 export async function getLeaderboard() {
-  const res = await fetch(`${API_BASE}/leaderboard/collections`, { headers: headers() });
+  const res = await fetch(API_BASE + '/leaderboard', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить рейтинг');
   return res.json();
 }
 
-// Admin API
+// Admin endpoints
 export async function adminGetSettings() {
-  const res = await fetch(`${API_BASE}/admin/settings`, { headers: headers() });
+  const res = await fetch(API_BASE + '/admin/settings', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить настройки админа');
   return res.json();
 }
 
-export async function adminSetDropMultiplier(value) {
-  const res = await fetch(`${API_BASE}/admin/drop-multiplier`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ value })
-  });
+export async function adminGetFraudFlags() {
+  const res = await fetch(API_BASE + '/admin/fraud', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить флаги антифрода');
   return res.json();
 }
-
-export async function adminSetMarketFee(value) {
-  const res = await fetch(`${API_BASE}/admin/market-fee`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ value })
-  });
-  return res.json();
-}
-
-export async function adminGrantCurrency(userId, amount) {
-  const res = await fetch(`${API_BASE}/admin/grant-currency`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userId, amount })
-  });
-  return res.json();
-}
-
-export async function adminRecomputeLeaderboard() {
-  const res = await fetch(`${API_BASE}/admin/recompute-leaderboard`, {
-    method: 'POST',
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function adminGetFraudFlags(limit = 100) {
-  const res = await fetch(`${API_BASE}/admin/fraud/flags?limit=${encodeURIComponent(limit)}`, {
-    method: 'GET',
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function adminBanUser(userId) {
-  const res = await fetch(`${API_BASE}/admin/fraud/ban-user`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userId })
-  });
-  return res.json();
-}
-
-export async function adminUnbanUser(userId) {
-  const res = await fetch(`${API_BASE}/admin/fraud/unban-user`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userId })
-  });
-  return res.json();
-}
-
-export async function adminResolveFraudFlag(flagId) {
-  const res = await fetch(`${API_BASE}/admin/fraud/resolve`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ flagId })
-  });
-  return res.json();
-}
-
 
 export async function adminGetModerators() {
-  const res = await fetch(`${API_BASE}/admin/moderators`, {
-    method: 'GET',
-    headers: headers()
-  });
-  return res.json();
-}
-
-export async function adminAddModerator(userId) {
-  const res = await fetch(`${API_BASE}/admin/moderators/add`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userId })
-  });
-  return res.json();
-}
-
-export async function adminRemoveModerator(userId) {
-  const res = await fetch(`${API_BASE}/admin/moderators/remove`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ userId })
-  });
+  const res = await fetch(API_BASE + '/admin/moderators', { headers: headers() });
+  if (!res.ok) throw new Error('Не удалось получить список модераторов');
   return res.json();
 }
